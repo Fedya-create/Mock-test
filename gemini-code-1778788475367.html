@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Professional Mock Test</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f8fafc; }
+        .option-btn { transition: all 0.2s ease; }
+        .correct { background-color: #dcfce7 !important; border-color: #22c55e !important; color: #166534; font-weight: 600; }
+        .incorrect { background-color: #fee2e2 !important; border-color: #ef4444 !important; color: #991b1b; }
+        .stat-card { transition: transform 0.3s ease; }
+        .stat-card:hover { transform: translateY(-5px); }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-2xl mx-auto">
+        <div id="upload-container" class="bg-white rounded-3xl shadow-2xl p-10 text-center border border-gray-100">
+            <div class="w-20 h-20 bg-blue-50 rounded-2xl flex items-center justify-center mx-auto mb-6">
+                <svg class="w-10 h-10 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d=" activism-4 7v10m4-4H7m3 3L12 3m0 0l2 2m-2-2v12"></path></svg>
+            </div>
+            <h1 class="text-3xl font-extrabold text-gray-900 mb-2">Test Platformasi</h1>
+            <p class="text-gray-500 mb-8 italic">.txt faylni yuklang va 30 talik tasodifiy testni boshlang</p>
+            <input type="file" id="fileInput" accept=".txt" class="hidden">
+            <label for="fileInput" class="inline-block bg-blue-600 text-white px-10 py-4 rounded-2xl font-bold cursor-pointer hover:bg-blue-700 hover:shadow-lg transition-all active:scale-95">
+                Faylni tanlash
+            </label>
+        </div>
+
+        <div id="quiz-container" class="hidden bg-white rounded-3xl shadow-2xl p-8 border border-gray-100">
+            <div class="flex justify-between items-center mb-6">
+                <div>
+                    <span id="question-count" class="text-xs font-black text-blue-600 uppercase tracking-widest block mb-1">Savol: 1 / 30</span>
+                    <div class="flex gap-1" id="live-dots"></div>
+                </div>
+                <div id="timer" class="text-lg font-bold bg-gray-900 text-white px-4 py-2 rounded-xl shadow-inner">00:00</div>
+            </div>
+            
+            <div class="w-full bg-gray-100 h-3 rounded-full mb-8 overflow-hidden">
+                <div id="progress" class="bg-blue-600 h-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+
+            <h2 id="question-text" class="text-xl md:text-2xl font-bold text-gray-800 mb-8 leading-snug"></h2>
+            
+            <div id="options-grid" class="grid gap-4"></div>
+
+            <button id="next-btn" onclick="nextQuestion()" class="hidden w-full mt-10 bg-blue-600 text-white py-5 rounded-2xl font-black text-lg hover:bg-blue-700 shadow-xl transition-all active:scale-95">
+                Keyingi savol &rarr;
+            </button>
+        </div>
+
+        <div id="result-screen" class="hidden bg-white rounded-3xl shadow-2xl p-10 text-center border border-gray-100">
+            <h2 class="text-4xl font-black text-gray-900 mb-10">Test Yakunlandi</h2>
+            
+            <div class="grid grid-cols-2 gap-4 mb-10">
+                <div class="stat-card bg-green-50 p-6 rounded-3xl border border-green-100">
+                    <p class="text-green-600 text-sm font-bold uppercase mb-1">To'g'ri</p>
+                    <p id="correct-total" class="text-4xl font-black text-green-700">0</p>
+                </div>
+                <div class="stat-card bg-red-50 p-6 rounded-3xl border border-red-100">
+                    <p class="text-red-600 text-sm font-bold uppercase mb-1">Xato</p>
+                    <p id="wrong-total" class="text-4xl font-black text-red-700">0</p>
+                </div>
+                <div class="stat-card bg-blue-50 p-6 rounded-3xl border border-blue-100 col-span-2">
+                    <p class="text-blue-600 text-sm font-bold uppercase mb-1">Umumiy natija</p>
+                    <p id="percent-total" class="text-5xl font-black text-blue-700">0%</p>
+                </div>
+            </div>
+
+            <button onclick="location.reload()" class="w-full bg-gray-900 text-white py-5 rounded-2xl font-black text-lg hover:bg-black transition-all active:scale-95">
+                Qayta urinib ko'rish
+            </button>
+        </div>
+    </div>
+
+    <script>
+        let allQuestions = [];
+        let currentIdx = 0;
+        let score = 0;
+        let wrongAnswers = 0;
+        let answered = false;
+
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                parseFile(e.target.result);
+            };
+            reader.readAsText(file);
+        });
+
+        function parseFile(text) {
+            // Faylni savollarga ajratish (bo'sh qatorlar bo'yicha)
+            const blocks = text.split(/\n\s*\n/);
+            allQuestions = [];
+
+            blocks.forEach(block => {
+                const lines = block.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+                if (lines.length >= 2) {
+                    allQuestions.push({
+                        q: lines[0],
+                        correct: lines[1], // A har doim to'g'ri (fayldagi 1-variant)
+                        options: lines.slice(1, 5) // Maksimal 4 ta variant
+                    });
+                }
+            });
+
+            if (allQuestions.length > 0) {
+                // Aralashtirish va 30 tasini tanlash
+                allQuestions.sort(() => Math.random() - 0.5);
+                allQuestions = allQuestions.slice(0, 30);
+                startQuiz();
+            } else {
+                alert("Fayl bo'sh yoki formati noto'g'ri!");
+            }
+        }
+
+        function startQuiz() {
+            document.getElementById('upload-container').classList.add('hidden');
+            document.getElementById('quiz-container').classList.remove('hidden');
+            renderQuestion();
+        }
+
+        function renderQuestion() {
+            answered = false;
+            const q = allQuestions[currentIdx];
+            document.getElementById('question-text').innerText = q.q;
+            document.getElementById('question-count').innerText = `Savol: ${currentIdx + 1} / ${allQuestions.length}`;
+            document.getElementById('progress').style.width = `${((currentIdx) / allQuestions.length) * 100}%`;
+            document.getElementById('next-btn').classList.add('hidden');
+
+            const grid = document.getElementById('options-grid');
+            grid.innerHTML = '';
+
+            // Variantlarni vizual ravishda aralashtirish
+            const shuffledOptions = [...q.options].sort(() => Math.random() - 0.5);
+
+            shuffledOptions.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = "option-btn w-full text-left p-5 border-2 border-gray-100 rounded-2xl transition-all duration-200 font-semibold text-gray-700 bg-gray-50 hover:shadow-md";
+                btn.innerText = opt;
+                btn.onclick = () => checkAnswer(btn, opt, q.correct);
+                grid.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(btn, selected, correct) {
+            if (answered) return;
+            answered = true;
+
+            if (selected === correct) {
+                btn.classList.add('correct');
+                score++;
+            } else {
+                btn.classList.add('incorrect');
+                wrongAnswers++;
+                // To'g'ri javobni ko'rsatish
+                Array.from(document.querySelectorAll('.option-btn')).forEach(b => {
+                    if (b.innerText === correct) b.classList.add('correct');
+                });
+            }
+            document.getElementById('next-btn').classList.remove('hidden');
+        }
+
+        function nextQuestion() {
+            currentIdx++;
+            if (currentIdx < allQuestions.length) {
+                renderQuestion();
+            } else {
+                showResult();
+            }
+        }
+
+        function showResult() {
+            document.getElementById('quiz-container').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+            
+            const percent = Math.round((score / allQuestions.length) * 100);
+            
+            document.getElementById('correct-total').innerText = score;
+            document.getElementById('wrong-total').innerText = wrongAnswers;
+            document.getElementById('percent-total').innerText = percent + "%";
+        }
+    </script>
+</body>
+</html>
